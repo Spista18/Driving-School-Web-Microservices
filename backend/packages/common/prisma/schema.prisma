@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SCHOOL_ADMIN @map("ADMIN")
+  INSTRUCTOR
+  STUDENT
+}
+
+enum LessonStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum LicenseType {
+  AM
+  A1
+  A2
+  A
+  B1
+  B
+  BE
+  C1
+  C1E
+  C
+  CE
+  D1
+  D1E
+  D
+  DE
+}
+
+model School {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users      User[]
+  lessons    Lesson[]
+  criteria   EvaluationCriterion[]
+  evaluations Evaluation[]
+
+  @@map("schools")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  firebaseUid String?  @unique
+  email       String   @unique
+  name        String?  @map("displayName")
+  firstName   String?
+  lastName    String?
+  dateOfBirth DateTime?
+  licenseType LicenseType?
+  active      Boolean  @default(true)
+  photoUrl    String?
+  role        Role     @default(STUDENT)
+  schoolId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school              School?              @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  instructorLessons   Lesson[]             @relation("InstructorLessons")
+  studentLessons      Lesson[]             @relation("StudentLessons")
+  instructorEvaluations Evaluation[]        @relation("InstructorEvaluations")
+  studentEvaluations    Evaluation[]        @relation("StudentEvaluations")
+  googleCalendarToken GoogleCalendarToken?
+
+  @@index([schoolId])
+  @@index([role, active])
+  @@index([licenseType])
+  @@map("users")
+}
+
+model Lesson {
+  id              String       @id @default(uuid())
+  schoolId        String?
+  instructorId    String
+  studentId       String
+  licenseType     LicenseType  @default(B)
+  startAt         DateTime     @map("startTime")
+  endAt           DateTime     @map("endTime")
+  status          LessonStatus @default(SCHEDULED)
+  title           String?
+  notes           String?
+  calendarEventId String?
+  deletedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  school     School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  instructor User    @relation("InstructorLessons", fields: [instructorId], references: [id], onDelete: Restrict)
+  student    User    @relation("StudentLessons", fields: [studentId], references: [id], onDelete: Restrict)
+  evaluations Evaluation[]
+
+  @@index([instructorId, startAt])
+  @@index([studentId, startAt])
+  @@index([schoolId])
+  @@index([licenseType])
+  @@index([deletedAt])
+  @@map("lessons")
+}
+
+model EvaluationCriterion {
+  id           String      @id @default(uuid())
+  schoolId     String
+  licenseType  LicenseType
+  name         String
+  description  String?
+  displayOrder Int         @default(0)
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  scores EvaluationScore[]
+
+  @@index([schoolId, licenseType, active])
+  @@map("evaluation_criteria")
+}
+
+model Evaluation {
+  id           String      @id @default(uuid())
+  schoolId     String?
+  lessonId     String?
+  studentId    String
+  instructorId String
+  licenseType  LicenseType
+  notes        String?
+  createdAt    DateTime    @default(now())
+
+  school     School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  lesson     Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  student    User    @relation("StudentEvaluations", fields: [studentId], references: [id], onDelete: Restrict)
+  instructor User    @relation("InstructorEvaluations", fields: [instructorId], references: [id], onDelete: Restrict)
+  scores     EvaluationScore[]
+
+  @@index([schoolId, licenseType])
+  @@index([studentId, createdAt])
+  @@index([instructorId, createdAt])
+  @@index([lessonId])
+  @@map("evaluations")
+}
+
+model EvaluationScore {
+  id            String  @id @default(uuid())
+  evaluationId  String
+  criterionId   String
+  score         Int?
+  notEvaluated  Boolean @default(false)
+
+  evaluation Evaluation          @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  criterion  EvaluationCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+
+  @@unique([evaluationId, criterionId])
+  @@index([criterionId])
+  @@map("evaluation_scores")
+}
+
+model GoogleCalendarToken {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  accessToken  String?
+  refreshToken String
+  email        String?
+  scope        String?
+  tokenType    String?
+  expiryDate   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("google_calendar_tokens")
+}

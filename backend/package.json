@@ -1,0 +1,13 @@
+{
+  "name": "drivingschool-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "pnpm prisma:generate && pnpm --filter @drivingschool/common build && pnpm -r --workspace-concurrency=1 --filter './services/**' build:service",
+    "seed": "pnpm --filter @drivingschool/common seed",
+    "prisma:generate": "pnpm --filter @drivingschool/common prisma:generate",
+    "prisma:db:push": "pnpm --filter @drivingschool/common prisma:db:push"
+  },
+  "packageManager": "pnpm@9.15.4"
+}

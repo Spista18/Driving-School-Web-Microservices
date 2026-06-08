@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: drivingschool
+      POSTGRES_PASSWORD: drivingschool
+      POSTGRES_DB: drivingschool
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drivingschool -d drivingschool"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db-push:
+    build:
+      context: .
+      dockerfile: packages/common/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://drivingschool:drivingschool@postgres:5432/drivingschool?schema=public}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    environment:
+      PORT: 8080
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL:-http://auth-service:8081}
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://identity-service:3001}
+      LESSON_SERVICE_URL: ${LESSON_SERVICE_URL:-http://lesson-service:3002}
+      CALENDAR_SERVICE_URL: ${CALENDAR_SERVICE_URL:-http://calendar-service:3003}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    ports:
+      - "8080:8080"
+    depends_on:
+      auth-service:
+        condition: service_started
+      identity-service:
+        condition: service_started
+      lesson-service:
+        condition: service_started
+      calendar-service:
+        condition: service_started
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    environment:
+      PORT: 8081
+      JWT_SECRET: ${JWT_SECRET:-b2cfda71296995037ed00d3b334266e10d26a78e2b871ccc392fd67864598ce2}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-driving-school-33a56}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-/run/secrets/firebase-service-account.json}
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://identity-service:3001}
+    ports:
+      - "8081:8081"
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+      identity-service:
+        condition: service_started
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: services/identity-service/Dockerfile
+    environment:
+      PORT: 3001
+      DATABASE_URL: ${DATABASE_URL:-postgresql://drivingschool:drivingschool@postgres:5432/drivingschool?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-b2cfda71296995037ed00d3b334266e10d26a78e2b871ccc392fd67864598ce2}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+
+  lesson-service:
+    build:
+      context: .
+      dockerfile: services/lesson-service/Dockerfile
+    environment:
+      PORT: 3002
+      DATABASE_URL: ${DATABASE_URL:-postgresql://drivingschool:drivingschool@postgres:5432/drivingschool?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-b2cfda71296995037ed00d3b334266e10d26a78e2b871ccc392fd67864598ce2}
+    ports:
+      - "3002:3002"
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+
+  calendar-service:
+    build:
+      context: .
+      dockerfile: services/calendar-service/Dockerfile
+    environment:
+      PORT: 3003
+      DATABASE_URL: ${DATABASE_URL:-postgresql://drivingschool:drivingschool@postgres:5432/drivingschool?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-b2cfda71296995037ed00d3b334266e10d26a78e2b871ccc392fd67864598ce2}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-368050851219-idhefmf6krjeb7o2skhg2o4ckd474ddq.apps.googleusercontent.com}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET}
+      GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-http://localhost:5173/calendar/callback}
+    ports:
+      - "3003:3003"
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

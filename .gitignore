@@ -1,0 +1,51 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+.vite/
+coverage/
+
+# environment files and editor backups
+.env
+.env*
+**/.env
+**/.env*
+*.env
+*.env.*
+*~
+
+# keep examples
+!.env.example
+!**/.env.example
+
+# secrets
+backend/secrets/
+secrets/
+*.pem
+*.key
+*.json.key
+firebase-service-account.json
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local data
+postgres-data/
+
+# backup files
+*.bak
+*.bak.*
+*.backup
+*.tmp
+*~
